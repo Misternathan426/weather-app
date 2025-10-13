@@ -32,24 +32,19 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [darkMode, setDarkMode] = useState(false);
+  const [localTime, setLocalTime] = useState('');
+  const [tempUnit, setTempUnit] = useState('C')
 
   useEffect(() => {
-    const storedTheme = localStorage.getItem('theme');
-    if (storedTheme) {
-      setDarkMode(storedTheme === 'dark');
-      document.documentElement.classList.toggle('dark', storedTheme === 'dark');
-    } else {
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      setDarkMode(prefersDark);
-      document.documentElement.classList.toggle('dark', prefersDark);
-    }
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    setDarkMode(prefersDark);
+    document.documentElement.classList.toggle('dark', prefersDark);
   }, []);
 
   const toggleTheme = () => {
     const newMode = !darkMode;
     setDarkMode(newMode);
     document.documentElement.classList.toggle('dark', newMode);
-    localStorage.setItem('theme', newMode ? 'dark' : 'light');
   }
 
   const fetchWeather = async (e) => {
@@ -76,6 +71,29 @@ export default function Home() {
     }
   };
 
+  useEffect(() => {
+    if (!weather) return;
+
+    const updateLocalTime = () => {
+      const now = new Date();
+      const options = {
+        timeZone: weather.location.timezone,
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true,
+      };
+      const formatter = new Intl.DateTimeFormat('en-US', options);
+      setLocalTime(formatter.format(now));
+    };
+
+    updateLocalTime();
+    const timer = setInterval(updateLocalTime, 1000);
+    return () => clearInterval(timer);
+  }, [weather]);
+
   const getBackground = () => {
     if (!weather) return darkMode ? 'from-gray-800 to-gray-900' : 'from-sky-400 via-blue-400 to-indigo-500';
     const code = weather.current.weather_code;
@@ -87,8 +105,19 @@ export default function Home() {
     return 'from-sky-500 to-gray-700';
   }
 
+  const getWeatherGlow = (code) => {
+    if ([0, 1].includes(code)) return 'hover:shadow-[0_4px_20px_rgba(255,223,0,0.4)]';
+    if ([61, 63, 65, 80, 81, 82].includes(code)) return 'hover:shadow-[0_4px_20px_rgba(0,170,255,0.4)]';
+    if ([45, 48, 3].includes(code)) return 'hover:shadow-[0_4px_20px_rgba(160,160,160,0.4)]';
+    return 'hover:shadow-[0_4px_20px_rgba(255,255,255,0.15)]';
+  }
+
+  const convertTemp = (tempC) => {
+    return tempUnit === 'C' ? tempC : (tempC * 9/5) + 32;
+  }
+
   return (
-    <main className={`min-h-screen bg-gradient-to-br ${getBackground()} transition-all duration-700 flex items-center justify-center px-4 py-8`}>
+    <main className={`min-h-screen bg-gradient-to-br ${getBackground()} w-full flex flex-col items-center justify-center py-10 px-4 transition-all duration-500 bg-animate`}>
 
       <div className="absolute top-5 right-5">
         <div onClick={toggleTheme}
@@ -101,7 +130,22 @@ export default function Home() {
         </div>
       </div>
 
-      <div className="bg-white/10 backdrop-blur-md rounded-2xl p-8 w-full max-w-md shadow-2xl border border-white/20 text-center text-white">
+      <div className='flex items-center justify-center gap-3 mb-6'>
+        <button onClick={() => setTempUnit('C')}
+          className={`px-3 py-1 rounded-xl font-semibold ${tempUnit === 'C' ? 'bg-white/30 text-white shadow-md'
+            : 'bg-white-10 text-white/60 hover:bg-white/20'
+          }`}>
+          °C
+        </button>
+        <button onClick={() => setTempUnit('F')}
+          className={`px-3 py-1 rounded-xl font-semibold ${tempUnit === 'F' ? 'bg-white/30 text-white shadow-md'
+            : 'bg-white-10 text-white/60 hover:bg-white/20'
+          }`}>
+          °F
+        </button>
+      </div>
+
+      <div className="drop-shadow-lg dark:text-white">
         <h1 className="text-4xl font-bold mb-8">
           Weather Now
         </h1>
@@ -132,14 +176,15 @@ export default function Home() {
         {weather && (
           <div className="mt-8">
             <div className="text-center">
-              <h2 className="text-2xl font-semibold">
+              <h2 className="text-3xl font-semibold">
                 {weather.location.name}, {weather.location.country}
               </h2>
-              <p className="text-white/80">{weatherCodeToEmoji[weather.current.weather_code] || 'Unknown'}</p>
+              <p className="text-mb text-white/80 mb-3">{localTime}</p>
+              <p className="text-white/80 text-lg opacity-80 mt-2">{weatherCodeToEmoji[weather.current.weather_code] || 'Unknown'}</p>
             </div>
 
             <div className="bg-white/10 rounded-xl p-6 border border-white/20">
-              <p className="text-5xl font-bold mb-2">{Math.round(weather.current.temperature)}°C</p>
+              <p className="text-6xl font-bold my-4 transition-temp">{Math.round(convertTemp(weather.current.temperature))}°{tempUnit}</p>
               <p className="text-lg text-white/80">Wind: {Math.round(weather.current.windspeed)} km/h</p>
               <p className="text-lg text-white/80">Humidity: {weather.current.humidity}%</p>
             </div>
@@ -182,10 +227,11 @@ export default function Home() {
 
                     return (
                       <div key={index}
-                        className='min-w-[90px] md:min-w-0 bg-white/10 dark:bg-black/30 rounded-xl p-3 border border-white/20 text-center backdrop-blur-sm'>
+                        className={`min-w-[90px] md:min-w-0 flex-shrink-0 bg-white/10 dark:bg-black/30 rounded-xl p-3 border border-white/20 text-center backdrop-blur-sm
+                          hover:scale-110 hover:bg-white/20 dark:hover:bg-black/40 hover:border-white/40 hover:shadow-lg transition-all duration-300 ease-out cursor-pointer ${getWeatherGlow(code)}`}>
                           <p className='text-sm text-white/70'>{dayName}</p>
                           <p className='text-2xl'>{emoji}</p>
-                          <p className='text-sm text-white/70'>{min}°C - {max}°C</p>
+                          <p className='text-sm text-white/70'>{Math.round(convertTemp(min))}°{tempUnit} / {Math.round(convertTemp(max))}°{tempUnit}</p>
                         </div>
                     );
                   })}
