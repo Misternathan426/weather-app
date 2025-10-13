@@ -22,7 +22,6 @@ Powered by the **Open-Meteo API** and designed with **Tailwind CSS** for speed a
 ## Getting Started
 
 ### 1. Install dependencies
-```bash
 npm install
 
 3. Open [http://localhost:3000](http://localhost:3000) in your browser
