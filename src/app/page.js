@@ -36,15 +36,22 @@ export default function Home() {
   const [tempUnit, setTempUnit] = useState('C')
 
   useEffect(() => {
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    setDarkMode(prefersDark);
-    document.documentElement.classList.toggle('dark', prefersDark);
+    const storedTheme = localStorage.getItem('theme');
+    if (storedTheme) {
+      setDarkMode(storedTheme === 'dark');
+      document.documentElement.classList.toggle('dark', storedTheme === 'dark');
+    } else {
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      setDarkMode(prefersDark);
+      document.documentElement.classList.toggle('dark', prefersDark);
+    }
   }, []);
 
   const toggleTheme = () => {
     const newMode = !darkMode;
     setDarkMode(newMode);
     document.documentElement.classList.toggle('dark', newMode);
+    localStorage.setItem('theme', newMode ? 'dark' : 'light');
   }
 
   const fetchWeather = async (e) => {
@@ -184,7 +191,7 @@ export default function Home() {
             </div>
 
             <div className="bg-white/10 rounded-xl p-6 border border-white/20">
-              <p className="text-6xl font-bold my-4 transition-temp">{Math.round(convertTemp(weather.current.temperature))}°{tempUnit}</p>
+              <p className="text-6xl font-bold mb-2">{Math.round(convertTemp(weather.current.temperature))}°{tempUnit}</p>
               <p className="text-lg text-white/80">Wind: {Math.round(weather.current.windspeed)} km/h</p>
               <p className="text-lg text-white/80">Humidity: {weather.current.humidity}%</p>
             </div>
